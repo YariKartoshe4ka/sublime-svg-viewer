@@ -1,10 +1,12 @@
 import os
+import tempfile
 from json import loads
+from threading import Thread
 
 import sublime
 import sublime_plugin
 
-from .converter import Svg2PngConverter
+from .converter import render
 
 
 def plugin_loaded():
@@ -13,7 +15,7 @@ def plugin_loaded():
     # Getting directory where current script is stored
     base_dir = os.path.dirname(os.path.abspath(__file__))
 
-    global settings, converters, converter
+    global settings, converters
 
     # Loading configurations
     settings = sublime.load_settings('svg-viewer.sublime-settings')
@@ -26,47 +28,56 @@ def plugin_loaded():
     except Exception:
         pass
 
-    # Creating an instance of converter
-    converter = Svg2PngConverter(settings, converters)
+
+def is_svg(name):
+    return bool(name and name.lower().endswith(tuple(
+        ext.lower() for ext in settings.get('extensions', ['.svg']))))
+
+
+def convert(view, callback):
+    name = view.file_name()
+    options = {key: settings.get(key, default) for key, default in (
+        ('force_offline_mode', True), ('offline', {}), ('online', {}), ('dpi', 96))}
+
+    def work():
+        try:
+            png = render(name, options, converters)
+        except Exception as exc:
+            sublime.set_timeout(lambda message=str(exc): callback(None, message), 0)
+        else:
+            sublime.set_timeout(lambda: callback(png, None), 0)
+
+    Thread(target=work, daemon=True).start()
 
 
 class SvgViewerViewSvgCommand(sublime_plugin.TextCommand):
-    """ Shows binary (PNG) picture by converting it from SVG """
-
     def is_visible(self):
-        name = self.view.file_name()
-        for extension in settings.get('extensions'):
-            if name is not None and name.endswith(extension):
-                return True
-        return False
+        return is_svg(self.view.file_name()) or not settings.get('verify_file_extension', True)
 
-    def run(self, edit):  # noqa: U100
-        # Getting full path to current file
-        window = self.view.window()
-        if window is None:
-            return
-
-        view = window.active_view()
-        if view is None:
-            return
-
+    def run(self, edit, automatic=False):  # noqa: U100
+        view = self.view
+        window = view.window()
         name = view.file_name()
-        if name is None:
+        if not window or not name or not self.is_visible():
             return
 
-        # Getting full path to generated PNG
-        output_file_name = converter.convert(name)
+        def show(png, error):
+            if not view.is_valid() or view.window() != window or view.file_name() != name:
+                return
+            if error:
+                sublime.error_message('SVG Viewer: ' + error)
+                return
+            if window.active_view() != view:
+                return
+            flags = sublime.TRANSIENT if not automatic and settings.get(
+                'open_picture_in_preview_mode', True) else 0
+            with tempfile.NamedTemporaryFile(suffix='.png', delete=False) as output:
+                output.write(png)
+            window.open_file(output.name, flags=flags)
+            if automatic and not view.is_dirty():
+                view.close()
 
-        # Getting view settings
-        open_picture_in_preview_mode = settings.get('open_picture_in_preview_mode', True)
-        always_view_svg_as_picture = settings.get('always_view_svg_as_picture', False)
-
-        # If picture was generated successfully, create view
-        if output_file_name:
-            flags = sublime.TRANSIENT * (
-                open_picture_in_preview_mode and not always_view_svg_as_picture
-            )
-            window.open_file(output_file_name, flags=flags)
+        convert(view, show)
 
 
 class SvgViewerChangeOfflineConverterCommand(sublime_plugin.TextCommand):
@@ -133,22 +144,5 @@ class SvgViewerAlwaysViewSvgAsPictureEventListener(sublime_plugin.ViewEventListe
     """ Always opens SVG files as binary (PNG) pictures """
 
     def on_load(self):
-        window = self.view.window()
-        if window is None:
-            return
-
-        # If this mode is activated
-        if settings.get('always_view_svg_as_picture'):
-
-            # Checking file extension with the specified in the settings
-            name = self.view.file_name()
-            if name is None:
-                return
-
-            for extension in settings.get('extensions'):
-                if name.endswith(extension):
-                    # Convert file and by the previously described command
-                    window.run_command('svg_viewer_view_svg')
-                    self.view.close()
-
-                    return
+        if settings.get('always_view_svg_as_picture') and is_svg(self.view.file_name()):
+            self.view.run_command('svg_viewer_view_svg', {'automatic': True})
