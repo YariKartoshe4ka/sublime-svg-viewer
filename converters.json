@@ -1,4 +1,5 @@
 {
+    "resvg": "resvg --dpi {dpi} {name} {out}",
     "cairosvg": "cairosvg \"{name}\" -o \"{out}\" -d {dpi}",
     "inkscape": "inkscape --export-type=png \"{name}\" -o \"{out}\" -d {dpi}",
     "imagemagick": "convert -density {dpi} \"{name}\" \"{out}\"",
