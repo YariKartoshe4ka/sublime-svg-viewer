@@ -6,7 +6,6 @@ import subprocess
 import tempfile
 import threading
 
-
 _online_lock = threading.Lock()
 
 
@@ -17,7 +16,8 @@ def executable(name):
         paths.extend(['/opt/homebrew/bin', '/usr/local/bin', os.path.expanduser('~/.cargo/bin')])
     result = shutil.which(os.path.expanduser(name), path=os.pathsep.join(paths))
     if not result:
-        raise ValueError('Cannot find {}. Install it or choose another offline converter.'.format(name))
+        raise ValueError(
+            'Cannot find {}. Install it or choose another offline converter.'.format(name))
     return result
 
 
@@ -31,7 +31,8 @@ def run_local(source, target, settings, converters):
     args.extend(part.format(name=source, out=target, dpi=settings.get('dpi', 96))
                 for part in parts[1:])
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.PIPE, creationflags=0x08000000 if os.name == 'nt' else 0)
+                            stderr=subprocess.PIPE,
+                            creationflags=0x08000000 if os.name == 'nt' else 0)
     try:
         diagnostic = proc.communicate(timeout=30)[1]
     except subprocess.TimeoutExpired:

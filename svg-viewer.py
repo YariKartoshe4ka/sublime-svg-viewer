@@ -52,7 +52,8 @@ def convert(view, callback):
 
 class SvgViewerViewSvgCommand(sublime_plugin.TextCommand):
     def is_visible(self):
-        return is_svg(self.view.file_name()) or not settings.get('verify_file_extension', True)
+        name = self.view.file_name()
+        return bool(name and (is_svg(name) or not settings.get('verify_file_extension', True)))
 
     def run(self, edit, automatic=False):  # noqa: U100
         view = self.view
