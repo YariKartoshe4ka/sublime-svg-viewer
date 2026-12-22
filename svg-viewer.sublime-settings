@@ -1,4 +1,10 @@
 {
+    // Show transparency on 8px checks with local resvg previews in ST4.
+    "checkerboard": true,
+
+    // Refresh open ST4 previews after edits or external saves, offline only.
+    "live_preview": true,
+
     // If true, generated image will be opened in preview mode
     // Else it will be opened in new tab
     // Ignored if `always_view_svg_as_picture` is true

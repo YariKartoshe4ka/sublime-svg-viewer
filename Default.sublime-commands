@@ -1,4 +1,7 @@
 [
+    {"caption": "SVG Viewer: Zoom In", "command": "svg_viewer_zoom", "args": {"step": 1}},
+    {"caption": "SVG Viewer: Zoom Out", "command": "svg_viewer_zoom", "args": {"step": -1}},
+    {"caption": "SVG Viewer: Toggle Text Source / Image Preview", "command": "svg_viewer_toggle_preview"},
     {
         "caption": "SVG Viewer: Change Offline Converter",
         "command": "svg_viewer_change_offline_converter"
