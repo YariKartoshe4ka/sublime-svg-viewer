@@ -1,4 +1,10 @@
 {
+    // Show transparency on 8px checks with local resvg previews in ST4.
+    "checkerboard": true,
+
+    // Refresh open ST4 previews after edits or external saves, offline only.
+    "live_preview": true,
+
     // If true, generated image will be opened in preview mode
     // Else it will be opened in new tab
     // Ignored if `always_view_svg_as_picture` is true
@@ -8,9 +14,8 @@
     // won't be XML text, but picture
     "always_view_svg_as_picture": false,
 
-    // Enable force offline mode, to convert images via installed
-    // converters even if there is a stable internet connection
-    "force_offline_mode": false,
+    // Set false only to upload saved SVGs to CloudConvert.
+    "force_offline_mode": true,
 
     // Verify extension with extensions list. If
     // no extension in the list, an error will be
@@ -40,6 +45,6 @@
     // Offline mode settings of converter
     "offline": {
         // Convert engine, can be one from `converters.json`
-        "engine": "inkscape",
+        "engine": "resvg",
     }
 }
