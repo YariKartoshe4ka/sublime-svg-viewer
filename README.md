@@ -59,3 +59,37 @@ If you want to use another SVG to PNG converter, do:
 2. Open converters.json file (Preferences &#8594; Package Settings &#8594; Converters - Edit) and add this string
 3. Reopen Sublime Text, open command palette, choose "**SVG Viewer: Change Offline Converter**" and choose your converter
 Commands run without a shell. Quote paths with spaces and use forward slashes on Windows.
+
+#### Live previews in Sublime Text 4
+
+Run **SVG Viewer: Toggle Text Source / Image Preview** from an SVG or its preview.
+The source stays open, preserving selections and undo history. For a persistent tab alongside
+the source, set `"open_picture_in_preview_mode": false`. You can drag the tab to a
+second group. Set `"always_view_svg_as_picture": true` to preview on opening an SVG.
+
+To bind the toggle, add an entry to your user key bindings, for example
+
+```json
+{ "keys": ["ctrl+alt+v"], "command": "svg_viewer_toggle_preview" }
+```
+
+Offline previews refresh after external saves. With resvg they also follow unsaved
+edits, using the file's directory for relative resources. A failed refresh leaves the
+last good image visible and reports the error in the status bar and console.
+Set `"live_preview": false` to refresh manually with **SVG Viewer: View SVG**.
+Online mode only renders saved files and disables live refresh.
+Other plugins can read the original SVG path from the preview view with
+`view.settings().get("svg_viewer_path")`. The preview itself is a read-only scratch tab.
+Sublime Text 3 continues to open a PNG snapshot.
+
+Run converter tests with `python3 -m unittest discover -s tests` from the checkout.
+
+Local resvg previews show transparency on a checkerboard bounded by the SVG canvas.
+Set `"checkerboard": false` to see the editor background instead. The preview is centered
+in its pane. With resvg, click to zoom in or Shift-click to zoom out. On Linux, use
+**SVG Viewer: Zoom Out** for clicks inside the image, where Sublime does not
+pass modifier keys to the plugin.
+The status bar shows the current zoom. Each step renders the SVG again at twice
+the display dimensions, keeping checks at 8 logical pixels. Zoom stops are 25%,
+50%, 75%, 100%, 150%, 200%, 300%, 500%, 800% and 1000%. Zooming in stops early
+if the next bitmap would exceed 32 megapixels.

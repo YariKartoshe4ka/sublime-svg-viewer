@@ -5,7 +5,7 @@ import struct
 import tempfile
 import unittest
 
-from converter import executable, render
+from converter import checkerboard, executable, render
 
 
 class ConverterTests(unittest.TestCase):
@@ -43,3 +43,43 @@ class ConverterTests(unittest.TestCase):
             stream.write('<svg')
         with self.assertRaisesRegex(ValueError, 'resvg failed'):
             render(self.path, {}, self.engines)
+
+    def test_unsaved(self):
+        try:
+            executable('resvg')
+        except ValueError:
+            self.skipTest('install resvg to exercise rendering')
+        content = b'<svg xmlns="http://www.w3.org/2000/svg" width="7" height="8"><rect/></svg>'
+        png = render(self.path, {}, self.engines, content)
+        self.assertEqual(struct.unpack('>II', png[16:24]), (7, 8))
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_unsaved_never_uploaded(self):
+        with self.assertRaisesRegex(ValueError, 'Save'):
+            render(self.path, {'force_offline_mode': False}, {}, b'private')
+
+    def test_checkerboard_preserves_canvas(self):
+        try:
+            executable('resvg')
+        except ValueError:
+            self.skipTest('install resvg to exercise rendering')
+        content = b'<svg xmlns="http://www.w3.org/2000/svg" width="37" height="23"/>'
+        png = render(self.path, {}, self.engines, content)
+        checked = checkerboard(png, self.path, {}, self.engines)
+        self.assertEqual(struct.unpack('>II', checked[16:24]), (37, 23))
+        self.assertNotEqual(checked, png)
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_zoom_with_checks_once(self):
+        try:
+            executable('resvg')
+        except ValueError:
+            self.skipTest('install resvg to exercise rendering')
+        content = b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>'
+        with open(self.path, 'wb') as out:
+            out.write(content)
+        for source in (None, content):
+            options = {'scale': 3, 'density': 2}
+            png = render(self.path, options, self.engines, source)
+            checked = checkerboard(png, self.path, options, self.engines)
+            self.assertEqual(struct.unpack('>II', checked[16:24]), (120, 60))
