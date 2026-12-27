@@ -10,8 +10,7 @@
     // Ignored if `always_view_svg_as_picture` is true
     "open_picture_in_preview_mode": true,
 
-    // If true, when you open SVG, it
-    // won't be XML text, but picture
+    // Automatically preview SVGs on open in offline mode only.
     "always_view_svg_as_picture": false,
 
     // Set false only to upload saved SVGs to CloudConvert.

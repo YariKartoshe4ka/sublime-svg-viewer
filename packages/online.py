@@ -14,30 +14,33 @@ import cloudconvert  # noqa: E402
 class OnlineConverter:
     def __init__(self, settings):
         self.settings = settings
-        cloudconvert.configure(sandbox=False)
-        self.__load_api_keys()
 
-    def __load_api_keys(self) -> None:
-        """ Loading API keys from remote source or local file """
-
-        # Getting path to keys list
+    def _select_key(self):
         keys_list = self.settings.get('online', {}).get('keys_list')
-
-        # If local file scheme is selected, loads keys from defined file
+        if not keys_list:
+            raise ValueError('Configure a CloudConvert API key list first')
         if keys_list.startswith('file://'):
             with open(keys_list[7:], encoding='utf-8') as file:
-                self.API_KEYS = file.readlines()
-
-        # Else, loading keys from remote source, it is assumed that
-        # the Internet connection has already been checked
+                keys = file.read().splitlines()
         else:
-            self.API_KEYS = requests.get(keys_list, timeout=10).text.split('\n')
+            response = requests.get(keys_list, timeout=10)
+            response.raise_for_status()
+            keys = response.text.splitlines()
 
-        # Setting current API key, first of API keys list
-        self.API_KEY = self.API_KEYS[0]
-
-        # Updating cloudconvert with new API key
-        cloudconvert.configure(api_key=self.API_KEY)
+        # The bundled SDK exposes the users endpoint through its REST client.
+        for key in keys:
+            key = key.strip()
+            if not key:
+                continue
+            cloudconvert.configure(sandbox=False, api_key=key)
+            try:
+                result = cloudconvert.default_client().get('v2/users/me')
+            except cloudconvert.exceptions.ClientError:
+                continue
+            # The SDK returns the error body for unauthorized requests.
+            if result.get('data', {}).get('credits', 0) > 0:
+                return
+        raise ValueError('No available API keys. Check your keys or switch to offline mode.')
 
     def convert_online(self, input_file_name: str, output_file_name: str) -> bool:
         """ Converts file from SVG to PNG by cloudconvert.com service """
@@ -50,41 +53,10 @@ class OnlineConverter:
         if engine not in ['imagemagick', 'inkscape', 'chrome', 'graphicsmagick', 'rsvg']:
             raise ValueError(
                 '"{}" converter not supported. Please choose'
-                'converter only from suggested list!'.format(engine)
+                ' converter only from suggested list!'.format(engine)
             )
 
-        last_api_key = self.API_KEYS[(self.API_KEYS.index(self.API_KEY) - 1) % len(self.API_KEYS)]
-
-        # Searching for a workable key
-        while True:
-            # Testing selected API key
-            try:
-                # If key is invalid, removed or has not `users` scopes it will raise exception
-                user = cloudconvert.User.user()
-
-                # If key is valid, checking the remaining minutes
-                if user['credits'] == 0:
-                    raise cloudconvert.exceptions.ClientError()
-
-            # If key is invalid or not workable
-            except cloudconvert.exceptions.ClientError:
-                # If it was the last key in the list, then the key was not found
-                if self.API_KEY == last_api_key:
-                    raise ValueError(
-                        'No available API keys! Please create your own'
-                        'or switch to offline mode by editing settings'
-                    )
-
-                # If there are still keys in the list left, go to another one
-                self.API_KEY = self.API_KEYS[
-                    (self.API_KEYS.index(self.API_KEY) + 1) % len(self.API_KEYS)
-                ]
-                cloudconvert.configure(api_key=self.API_KEY)
-                continue
-
-            else:
-                # Key was found, break loop
-                break
+        self._select_key()
 
         def convert(engine: str, dpi: int) -> None:
             # Creating job with passed parameters

@@ -193,7 +193,8 @@ class SvgViewerAlwaysViewSvgAsPictureEventListener(sublime_plugin.ViewEventListe
         window = self.view.window()
         if not window or (window.id(), self.view.file_name()) in previews:
             return
-        if settings.get('always_view_svg_as_picture') and is_svg(self.view.file_name()):
+        if (settings.get('force_offline_mode', True) and settings.get('always_view_svg_as_picture')
+                and is_svg(self.view.file_name())):
             self.view.run_command('svg_viewer_view_svg', {'automatic': True})
 
 
@@ -317,7 +318,9 @@ class Preview:
     def poll(self):
         if not self.active():
             return
-        if self.sheet and self.data and self.sheet.is_selected():
+        # Sheet.is_selected() was added in build 4135.
+        if (self.sheet and self.data
+                and (not hasattr(self.sheet, 'is_selected') or self.sheet.is_selected())):
             tab = self.sheet.view()
             if tab and tab.viewport_extent() != self.extent:
                 self.draw()
@@ -337,9 +340,10 @@ class Preview:
         if not self.active():
             return
         view = self.window.find_open_file(self.name)
-        if self.pending or (settings.get('force_offline_mode', True)
-                            and self.last != revision(self.name, view)):
-            self.pending = False
+        # A queued offline refresh must not upload if the mode changed mid-render.
+        pending, self.pending = self.pending, False
+        if settings.get('force_offline_mode', True) and (
+                pending or self.last != revision(self.name, view)):
             self.refresh(view)
             return
         if error:

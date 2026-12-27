@@ -77,7 +77,7 @@ Offline previews refresh after external saves. With resvg they also follow unsav
 edits, using the file's directory for relative resources. A failed refresh leaves the
 last good image visible and reports the error in the status bar and console.
 Set `"live_preview": false` to refresh manually with **SVG Viewer: View SVG**.
-Online mode only renders saved files and disables live refresh.
+Online mode only renders saved files on request. Automatic preview and live refresh are disabled.
 Other plugins can read the original SVG path from the preview view with
 `view.settings().get("svg_viewer_path")`. The preview itself is a read-only scratch tab.
 Sublime Text 3 continues to open a PNG snapshot.
